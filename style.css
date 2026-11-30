@@ -1,0 +1,154 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #f2f4fd;
+  background: #10121c;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+}
+
+header,
+main {
+  width: min(100% - 2rem, 50rem);
+  margin-inline: auto;
+}
+
+header {
+  padding-block: 2.5rem 1rem;
+}
+main {
+  padding-bottom: 3rem;
+}
+
+h1 {
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  line-height: 1.1;
+  margin: 0;
+}
+
+section,
+li,
+dialog {
+  border: 1px solid #525c78;
+  border-radius: 1rem;
+  background: #1a1e30;
+  padding: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+section {
+  margin-block: 1rem;
+}
+
+h2,
+h3 {
+  margin-top: 0;
+}
+
+form,
+fieldset {
+  display: grid;
+  gap: 0.65rem;
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+legend {
+  margin-bottom: 0.75rem;
+}
+
+input,
+textarea,
+button {
+  font: inherit;
+}
+
+input,
+textarea {
+  width: 100%;
+  border: 1px solid #8c98bb;
+  border-radius: 0.5rem;
+  background: #10121c;
+  color: inherit;
+  padding: 0.65rem;
+}
+
+button {
+  justify-self: start;
+  min-height: 44px;
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  background: #bac6ff;
+  color: #121731;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.perigo {
+  background: #ffb5be;
+}
+
+:focus-visible {
+  outline: 3px solid #ffdf7e;
+  outline-offset: 3px;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+#lista {
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+}
+
+.notas {
+  white-space: pre-wrap;
+}
+
+dialog {
+  width: min(100% - 2rem, 26rem);
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 75%);
+}
+
+.atalho {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  transform: translateY(-200%);
+  padding: 0.5rem;
+  background: #ffdf7e;
+  color: #10121c;
+}
+
+.atalho:focus {
+  transform: none;
+}

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Minha biblioteca de jogos</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="app.js"></script>
+</head>
+
+<body>
+  <a class="atalho" href="#conteudo">Pular para o conteúdo</a>
+
+  <header>
+    <h1>Minha biblioteca de jogos</h1>
+    <p>Guarde seus jogos favoritos e as notas sobre cada um.</p>
+  </header>
+
+  <main id="conteudo" tabindex="-1">
+    <p id="mensagem" role="status" aria-atomic="true">Carregando…</p>
+
+    <section id="acesso" aria-labelledby="titulo-acesso" hidden>
+      <h2 id="titulo-acesso">Entrar</h2>
+      <form id="login">
+        <label for="email">Seu e-mail</label>
+        <input id="email" type="email" autocomplete="email" required>
+        <button>Enviar link de acesso</button>
+      </form>
+    </section>
+
+    <div id="biblioteca" hidden>
+      <button id="sair" type="button">Sair</button>
+
+      <section aria-labelledby="titulo-formulario">
+        <h2 id="titulo-formulario">Cadastrar jogo</h2>
+        <form id="formulario-jogo">
+          <fieldset id="campos">
+            <legend>Dados do jogo</legend>
+
+            <label for="titulo">Título (obrigatório)</label>
+            <input id="titulo" maxlength="120" required>
+
+            <label for="plataforma">Plataforma</label>
+            <input id="plataforma" maxlength="80">
+
+            <label for="notas">Anotações</label>
+            <textarea id="notas" maxlength="2000" rows="4"></textarea>
+
+            <div class="acoes">
+              <button id="salvar">Cadastrar jogo</button>
+              <button id="cancelar" type="button" hidden>Cancelar edição</button>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+
+      <section aria-labelledby="titulo-lista">
+        <h2 id="titulo-lista" tabindex="-1">Meus jogos</h2>
+        <p id="resumo"></p>
+        <button id="recarregar" type="button" hidden>Tentar carregar novamente</button>
+        <ul id="lista"></ul>
+      </section>
+    </div>
+
+    <dialog id="confirmacao" aria-labelledby="titulo-confirmacao" aria-describedby="descricao-confirmacao">
+      <h2 id="titulo-confirmacao">Excluir jogo?</h2>
+      <p id="descricao-confirmacao"></p>
+      <form method="dialog" class="acoes">
+        <button value="cancelar" autofocus>Cancelar</button>
+        <button value="excluir" class="perigo">Excluir jogo</button>
+      </form>
+    </dialog>
+
+    <noscript>Ative o JavaScript para usar a biblioteca.</noscript>
+  </main>
+</body>
+
+</html>

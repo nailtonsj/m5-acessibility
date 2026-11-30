@@ -1,0 +1,517 @@
+
+Eu quero criar um site em html,css e js. O Html precisa ser semantico e com acessibilidade. Eu quero fazer um CRUD onde eu posso colocar numa biblioteca os meus jogos preferidos, ai vou poder cadastrar jogos, excluir, alterar alguma coisa sobre o jogo e ver minha lista... e quero guardar isso em algum banco de dados utilizando o supabase. você consegue me ajudar nesse processo?
+
+Vou usar a skill Sites para montar a biblioteca em HTML, CSS e JavaScript e verificar como conectar o CRUD ao Supabase.
+O ambiente bloqueou a gravação na pasta do projeto. Vou deixar os arquivos completos aqui e conferir o fluxo de login e as permissões na documentação do Supabase.
+• Browsing the web
+• Searched the web for site:supabase.com docs javascript signInWithOtp CDN supabase js RLS auth.uid publishable key redirect URLs
+Sim. A biblioteca abaixo usa HTML semântico, CSS e JavaScript puro. Você pode cadastrar, listar, editar e excluir jogos, com título, plataforma e anotações. Escolhi login por link de e-mail para que cada conta tenha sua própria biblioteca no Supabase.
+
+O ambiente de trabalho bloqueou a gravação na pasta do projeto. Por isso, deixo os arquivos completos aqui. A conexão ainda precisa ser testada com o seu projeto Supabase.
+
+## 1. Crie a tabela no Supabase
+
+No painel do seu projeto, abra SQL Editor, cole o código e execute. A política de segurança por linha (RLS) usa o ID do usuário autenticado para controlar quais jogos ele pode consultar e modificar. Documentação do Supabase sobre RLS
+
+create table public.jogos (
+  id uuid primary key default gen_random_uuid(),
+  usuario_id uuid not null default auth.uid()
+    references auth.users(id) on delete cascade,
+  titulo text not null check (char_length(btrim(titulo)) between 1 and 120),
+  plataforma text not null default '' check (char_length(plataforma) <= 80),
+  notas text not null default '' check (char_length(notas) <= 2000),
+  criado_em timestamptz not null default now()
+);
+
+create index jogos_usuario_id_idx on public.jogos (usuario_id);
+
+alter table public.jogos enable row level security;
+
+revoke all on public.jogos from anon, authenticated;
+grant select, insert, update, delete on public.jogos to authenticated;
+
+create policy "Cada usuario gerencia seus jogos"
+on public.jogos
+for all
+to authenticated
+using (usuario_id = (select auth.uid()))
+with check (usuario_id = (select auth.uid()));
+
+## 2. Crie três arquivos na mesma pasta
+
+### index.html
+
+O formulário usa rótulos associados aos campos. O site também inclui um link para pular ao conteúdo, mensagens anunciadas por leitores de tela e uma caixa de confirmação que funciona pelo teclado.
+
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Minha biblioteca de jogos</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="atalho" href="#conteudo">Pular para o conteúdo</a>
+
+  <header>
+    <h1>Minha biblioteca de jogos</h1>
+    <p>Guarde seus jogos favoritos e as notas sobre cada um.</p>
+  </header>
+
+  <main id="conteudo" tabindex="-1">
+    <p id="mensagem" role="status" aria-atomic="true">Carregando…</p>
+
+    <section id="acesso" aria-labelledby="titulo-acesso" hidden>
+      <h2 id="titulo-acesso">Entrar</h2>
+      <form id="login">
+        <label for="email">Seu e-mail</label>
+        <input id="email" type="email" autocomplete="email" required>
+        <button>Enviar link de acesso</button>
+      </form>
+    </section>
+
+    <div id="biblioteca" hidden>
+      <button id="sair" type="button">Sair</button>
+
+      <section aria-labelledby="titulo-formulario">
+        <h2 id="titulo-formulario">Cadastrar jogo</h2>
+        <form id="formulario-jogo">
+          <fieldset id="campos">
+            <legend>Dados do jogo</legend>
+
+            <label for="titulo">Título (obrigatório)</label>
+            <input id="titulo" maxlength="120" required>
+
+            <label for="plataforma">Plataforma</label>
+            <input id="plataforma" maxlength="80">
+
+            <label for="notas">Anotações</label>
+            <textarea id="notas" maxlength="2000" rows="4"></textarea>
+
+            <div class="acoes">
+              <button id="salvar">Cadastrar jogo</button>
+              <button id="cancelar" type="button" hidden>Cancelar edição</button>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+
+      <section aria-labelledby="titulo-lista">
+        <h2 id="titulo-lista" tabindex="-1">Meus jogos</h2>
+        <p id="resumo"></p>
+        <button id="recarregar" type="button" hidden>Tentar carregar novamente</button>
+        <ul id="lista"></ul>
+      </section>
+    </div>
+
+    <dialog id="confirmacao" aria-labelledby="titulo-confirmacao"
+            aria-describedby="descricao-confirmacao">
+      <h2 id="titulo-confirmacao">Excluir jogo?</h2>
+      <p id="descricao-confirmacao"></p>
+      <form method="dialog" class="acoes">
+        <button value="cancelar" autofocus>Cancelar</button>
+        <button value="excluir" class="perigo">Excluir jogo</button>
+      </form>
+    </dialog>
+
+    <noscript>Ative o JavaScript para usar a biblioteca.</noscript>
+  </main>
+</body>
+</html>
+
+### style.css
+
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #f2f4fd;
+  background: #10121c;
+  line-height: 1.5;
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+body { margin: 0; }
+
+header,
+main {
+  width: min(100% - 2rem, 50rem);
+  margin-inline: auto;
+}
+
+header { padding-block: 2.5rem 1rem; }
+main { padding-bottom: 3rem; }
+
+h1 {
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  line-height: 1.1;
+  margin: 0;
+}
+
+section,
+li,
+dialog {
+  border: 1px solid #525c78;
+  border-radius: 1rem;
+  background: #1a1e30;
+  padding: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+section { margin-block: 1rem; }
+
+h2, h3 { margin-top: 0; }
+
+form, fieldset {
+  display: grid;
+  gap: 0.65rem;
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+legend { margin-bottom: 0.75rem; }
+
+input, textarea, button { font: inherit; }
+
+input, textarea {
+  width: 100%;
+  border: 1px solid #8c98bb;
+  border-radius: 0.5rem;
+  background: #10121c;
+  color: inherit;
+  padding: 0.65rem;
+}
+
+button {
+  justify-self: start;
+  min-height: 44px;
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  background: #bac6ff;
+  color: #121731;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:disabled { opacity: 0.65; cursor: default; }
+.perigo { background: #ffb5be; }
+
+:focus-visible {
+  outline: 3px solid #ffdf7e;
+  outline-offset: 3px;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+#lista {
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+}
+
+.notas { white-space: pre-wrap; }
+
+dialog { width: min(100% - 2rem, 26rem); }
+dialog::backdrop { background: rgb(0 0 0 / 75%); }
+
+.atalho {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  transform: translateY(-200%);
+  padding: 0.5rem;
+  background: #ffdf7e;
+  color: #10121c;
+}
+
+.atalho:focus { transform: none; }
+
+### app.js
+
+Substitua os dois valores iniciais pela Project URL e pela Publishable key do seu projeto. Use a chave pública sb_publishable_… no JavaScript do navegador. Documentação das chaves de API do Supabase
+
+const URL_SUPABASE = 'COLE_A_URL_DO_PROJETO'
+const CHAVE_PUBLICA = 'COLE_A_CHAVE_PUBLICA'
+
+const porId = (id) => document.getElementById(id)
+
+const mensagem = porId('mensagem')
+const acesso = porId('acesso')
+const biblioteca = porId('biblioteca')
+const login = porId('login')
+const sair = porId('sair')
+const formulario = porId('formulario-jogo')
+const campos = porId('campos')
+const titulo = porId('titulo')
+const plataforma = porId('plataforma')
+const notas = porId('notas')
+const cancelar = porId('cancelar')
+const lista = porId('lista')
+const resumo = porId('resumo')
+const recarregar = porId('recarregar')
+const confirmacao = porId('confirmacao')
+
+function informar(texto) {
+  mensagem.textContent = texto
+}
+
+function iniciar() {
+  if (!window.supabase) {
+    informar('Não foi possível carregar a biblioteca do Supabase.')
+    return
+  }
+
+  if (URL_SUPABASE.startsWith('COLE_') || CHAVE_PUBLICA.startsWith('COLE_')) {
+    informar('Preencha a URL e a chave pública do Supabase no arquivo app.js.')
+    return
+  }
+
+  const banco = window.supabase.createClient(URL_SUPABASE, CHAVE_PUBLICA)
+  let usuarioId = null
+  let jogoEmEdicao = null
+  let jogoParaExcluir = null
+  let versaoLista = 0
+
+  function limparFormulario() {
+    jogoEmEdicao = null
+    formulario.reset()
+    porId('titulo-formulario').textContent = 'Cadastrar jogo'
+    porId('salvar').textContent = 'Cadastrar jogo'
+    cancelar.hidden = true
+  }
+
+  function criarBotao(texto, jogo, acao) {
+    const botao = document.createElement('button')
+    botao.type = 'button'
+    botao.textContent = texto
+    botao.setAttribute('aria-label', `${texto} ${jogo.titulo}`)
+    botao.addEventListener('click', acao)
+    return botao
+  }
+
+  function criarItem(jogo) {
+    const item = document.createElement('li')
+    const nome = document.createElement('h3')
+    nome.textContent = jogo.titulo
+    item.append(nome)
+
+    if (jogo.plataforma) {
+      const detalhe = document.createElement('p')
+      detalhe.textContent = `Plataforma: ${jogo.plataforma}`
+      item.append(detalhe)
+    }
+
+    if (jogo.notas) {
+      const detalhe = document.createElement('p')
+      detalhe.className = 'notas'
+      detalhe.textContent = jogo.notas
+      item.append(detalhe)
+    }
+
+    const acoes = document.createElement('div')
+    acoes.className = 'acoes'
+
+    const editar = criarBotao('Editar', jogo, () => {
+      jogoEmEdicao = jogo.id
+      titulo.value = jogo.titulo
+      plataforma.value = jogo.plataforma
+      notas.value = jogo.notas
+      porId('titulo-formulario').textContent = 'Editar jogo'
+      porId('salvar').textContent = 'Salvar alterações'
+      cancelar.hidden = false
+      informar(`Editando ${jogo.titulo}.`)
+      titulo.focus()
+    })
+
+    const excluir = criarBotao('Excluir', jogo, () => {
+      jogoParaExcluir = jogo.id
+      confirmacao.returnValue = ''
+      porId('descricao-confirmacao').textContent =
+        `Deseja excluir “${jogo.titulo}” da biblioteca?`
+      confirmacao.showModal()
+    })
+
+    acoes.append(editar, excluir)
+    item.append(acoes)
+    return item
+  }
+
+  async function carregarJogos() {
+    const versao = ++versaoLista
+    const dono = usuarioId
+    resumo.textContent = 'Carregando jogos…'
+    recarregar.hidden = true
+
+    const { data, error } = await banco.from('jogos')
+      .select('id, titulo, plataforma, notas')
+      .eq('usuario_id', dono)
+      .order('criado_em', { ascending: false })
+
+    if (versao !== versaoLista || dono !== usuarioId) return
+
+    if (error) {
+      console.error(error)
+      resumo.textContent = 'Não foi possível atualizar a lista.'
+      informar(resumo.textContent)
+      recarregar.hidden = false
+      return
+    }
+
+    lista.replaceChildren(...data.map(criarItem))
+    resumo.textContent = data.length
+      ? `${data.length} ${data.length === 1 ? 'jogo cadastrado' : 'jogos cadastrados'}.`
+      : 'Sua biblioteca ainda está vazia.'
+  }
+
+  login.addEventListener('submit', async (evento) => {
+    evento.preventDefault()
+    const botao = login.querySelector('button')
+    botao.disabled = true
+    informar('Enviando link de acesso…')
+
+    const { error } = await banco.auth.signInWithOtp({
+      email: porId('email').value.trim(),
+      options: { emailRedirectTo: new URL('.', location.href).href }
+    })
+
+    botao.disabled = false
+    if (error) console.error(error)
+    informar(error
+      ? 'Não foi possível enviar o link agora. Confira o e-mail e tente novamente.'
+      : 'Confira seu e-mail e abra o link de acesso.')
+  })
+
+  formulario.addEventListener('submit', async (evento) => {
+    evento.preventDefault()
+    const dados = {
+      titulo: titulo.value.trim(),
+      plataforma: plataforma.value.trim(),
+      notas: notas.value.trim()
+    }
+
+    if (!dados.titulo) {
+      informar('Digite o título do jogo.')
+      titulo.focus()
+      return
+    }
+
+    const dono = usuarioId
+    const id = jogoEmEdicao
+    campos.disabled = true
+
+    const operacao = id
+      ? banco.from('jogos').update(dados).eq('id', id).eq('usuario_id', dono)
+      : banco.from('jogos').insert({ ...dados, usuario_id: dono })
+
+    const { error } = await operacao.select('id').single()
+    campos.disabled = false
+
+    if (dono !== usuarioId) return
+
+    if (error) {
+      console.error(error)
+      informar('Não foi possível salvar o jogo. Tente novamente.')
+      titulo.focus()
+      return
+    }
+
+    limparFormulario()
+    titulo.focus()
+    informar(id ? 'Alterações salvas.' : 'Jogo cadastrado.')
+    await carregarJogos()
+  })
+
+  cancelar.addEventListener('click', () => {
+    limparFormulario()
+    titulo.focus()
+    informar('Edição cancelada.')
+  })
+
+  confirmacao.addEventListener('close', async () => {
+    const id = jogoParaExcluir
+    jogoParaExcluir = null
+    if (confirmacao.returnValue !== 'excluir' || !id || !usuarioId) return
+
+    const dono = usuarioId
+    const { error } = await banco.from('jogos').delete()
+      .eq('id', id).eq('usuario_id', dono)
+      .select('id').single()
+
+    if (dono !== usuarioId) return
+
+    if (error) {
+      console.error(error)
+      informar('Não foi possível excluir o jogo. Atualize a lista e tente novamente.')
+      return
+    }
+
+    if (jogoEmEdicao === id) limparFormulario()
+    porId('titulo-lista').focus()
+    informar('Jogo excluído.')
+    await carregarJogos()
+  })
+
+  recarregar.addEventListener('click', () => {
+    porId('titulo-lista').focus()
+    void carregarJogos()
+  })
+
+  sair.addEventListener('click', async () => {
+    sair.disabled = true
+    const { error } = await banco.auth.signOut()
+    sair.disabled = false
+
+    if (error) {
+      console.error(error)
+      informar('Não foi possível sair. Tente novamente.')
+    }
+  })
+
+  banco.auth.onAuthStateChange((evento, sessao) => {
+    const novoUsuario = sessao?.user.id ?? null
+    if (evento !== 'INITIAL_SESSION' && novoUsuario === usuarioId) return
+
+    usuarioId = novoUsuario
+    versaoLista++
+    lista.replaceChildren()
+    limparFormulario()
+    acesso.hidden = Boolean(usuarioId)
+    biblioteca.hidden = !usuarioId
+    informar(usuarioId ? 'Você entrou na sua biblioteca.' : 'Entre com seu e-mail.')
+
+    if (usuarioId) {
+      setTimeout(() => {
+        if (usuarioId === novoUsuario) void carregarJogos()
+      }, 0)
+    } else if (evento === 'SIGNED_OUT') {
+      porId('email').focus()
+    }
+  })
+}
+
+iniciar()
+
+## 3. Rode e teste
+
+1. Em Authentication → URL Configuration no Supabase, configure http://localhost:8000/ como Site URL para o teste local. Se usar outra porta ou endereço, cadastre a URL exata em Redirect URLs. Configuração de redirecionamento do Supabase
+2. No PowerShell, abra a pasta dos três arquivos e execute py -m http.server 8000, se tiver Python instalado. Abra http://localhost:8000/ no navegador.
+3. Digite seu e-mail, abra o link de acesso e cadastre um jogo. Recarregue a página para confirmar que ele continua na lista. Depois edite o título e teste a exclusão. Login por e-mail no Supabase
+
+No código, insert, select, update e delete correspondem a cadastrar, listar, editar e excluir. Para localizar cada operação enquanto estuda o projeto, procure por .from('jogos') no app.js.
